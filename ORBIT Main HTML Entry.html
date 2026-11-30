@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <meta name="theme-color" content="#03050B" />
+  
+  <!-- SEO & Website Identity -->
+  <title>ORBIT — Interactive 3D Solar System Explorer</title>
+  <meta name="description" content="Explore the Solar System through an immersive interactive 3D experience. Discover all eight planets, explore their orbits, and learn fascinating facts about our cosmic neighborhood." />
+  
+  <!-- Open Graph Metadata -->
+  <meta property="og:title" content="ORBIT — Interactive 3D Solar System Explorer" />
+  <meta property="og:description" content="An immersive journey through our Solar System. Discover planets, explore celestial bodies, and experience the universe in interactive 3D." />
+  <meta property="og:type" content="website" />
+
+  <!-- Inline SVG Favicon (Zero external dependency) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%2303050B'/%3E%3Cellipse cx='32' cy='32' rx='24' ry='9' fill='none' stroke='%2344D7FF' stroke-width='2.5' transform='rotate(-22 32 32)'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%236D8CFF'/%3E%3Ccircle cx='51' cy='24' r='3.5' fill='%23F4F7FF'/%3E%3C/svg%3E" />
+
+  <!-- Google Fonts: Space Grotesk & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Project Stylesheets -->
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/responsive.css" />
+  <link rel="stylesheet" href="css/animations.css" />
+</head>
+<body>
+  <!-- Screen-reader live region for accessibility announcements -->
+  <div id="sr-announcer" class="sr-only" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- =====================================================================
+       WEBGL FALLBACK / CRITICAL ERROR SCREEN
+  ====================================================================== -->
+  <div id="webgl-fallback" class="fallback-overlay hidden" role="alert">
+    <div class="fallback-card glass-panel">
+      <div class="fallback-icon" aria-hidden="true">⚠</div>
+      <h2>3D Graphics Unavailable</h2>
+      <p id="fallback-message">
+        ORBIT requires WebGL to render the interactive 3D Solar System. Your browser or device currently has WebGL disabled or unsupported.
+      </p>
+      <div class="fallback-actions">
+        <button id="btn-retry-webgl" class="btn-primary" type="button">Retry Initialization</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =====================================================================
+       MAIN 3D WEBGL CANVAS CONTAINER
+  ====================================================================== -->
+  <main id="canvas-container" aria-label="Interactive 3D Solar System Viewport">
+    <canvas id="orbit-canvas"></canvas>
+    <!-- Floating 3D Planet Labels Overlay -->
+    <div id="planet-labels-layer" class="labels-layer" aria-hidden="true"></div>
+  </main>
+
+  <!-- =====================================================================
+       SECTION A: CINEMATIC INTRO OVERLAY
+  ====================================================================== -->
+  <section id="cinematic-intro" class="intro-overlay" aria-label="Welcome to ORBIT">
+    <button id="btn-skip-intro" class="btn-ghost skip-btn" type="button" aria-label="Skip Intro Animation">
+      Skip Intro
+    </button>
+
+    <div class="intro-content">
+      <p class="intro-kicker" id="intro-kicker">INTERACTIVE 3D COSMOS</p>
+      <h1 class="intro-title" id="intro-title">ORBIT</h1>
+      <p class="intro-tagline" id="intro-tagline">EXPLORE THE UNIVERSE. ONE ORBIT AT A TIME.</p>
+      <p class="intro-subtext" id="intro-subtext">
+        An immersive journey through our Solar System. Discover planets, explore celestial bodies, and experience the universe in interactive 3D.
+      </p>
+      <div class="intro-cta-wrap" id="intro-cta-wrap">
+        <button id="btn-enter-universe" class="btn-primary btn-hero" type="button">
+          <span>ENTER THE UNIVERSE</span>
+          <i data-lucide="arrow-right" aria-hidden="true"></i>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       MAIN APPLICATION HUD (HIDDEN UNTIL INTRO COMPLETES)
+  ====================================================================== -->
+  <div id="app-hud" class="app-hud hud-hidden">
+    
+    <!-- TOP NAVIGATION BAR -->
+    <header class="top-nav glass-panel" role="banner">
+      <div class="nav-brand">
+        <button id="btn-logo-reset" class="brand-btn" type="button" aria-label="ORBIT Home - Reset Solar System View">
+          <span class="brand-orbit-ring" aria-hidden="true"></span>
+          <span class="brand-name">ORBIT</span>
+        </button>
+      </div>
+
+      <!-- Primary Exploration Modes -->
+      <nav class="nav-modes" aria-label="Exploration Modes">
+        <button class="mode-btn active" data-mode="solar-system" type="button" aria-pressed="true">
+          <i data-lucide="orbit" aria-hidden="true"></i>
+          <span>Solar System</span>
+        </button>
+        <button class="mode-btn" data-mode="planet-focus" type="button" aria-pressed="false">
+          <i data-lucide="globe" aria-hidden="true"></i>
+          <span>Planet Explorer</span>
+        </button>
+        <button class="mode-btn" data-mode="scientific" type="button" aria-pressed="false">
+          <i data-lucide="compass" aria-hidden="true"></i>
+          <span>Scientific</span>
+        </button>
+        <button class="mode-btn" data-mode="deep-space" type="button" aria-pressed="false">
+          <i data-lucide="sparkles" aria-hidden="true"></i>
+          <span>Deep Space</span>
+        </button>
+      </nav>
+
+      <!-- Utility Actions -->
+      <div class="nav-actions">
+        <button id="btn-open-compare" class="icon-btn" type="button" title="Compare Planets" aria-label="Compare Two Planets">
+          <i data-lucide="scale" aria-hidden="true"></i>
+          <span class="btn-label-desktop">Compare</span>
+        </button>
+
+        <button id="btn-quality-toggle" class="icon-btn" type="button" title="Graphics Quality" aria-label="Toggle Graphics Quality">
+          <i data-lucide="cpu" aria-hidden="true"></i>
+          <span id="quality-badge" class="badge-text">High</span>
+        </button>
+
+        <button id="btn-sound-toggle" class="icon-btn" type="button" title="Toggle Ambient Space Audio" aria-label="Toggle Ambient Space Audio" aria-pressed="false">
+          <i data-lucide="volume-x" id="sound-icon" aria-hidden="true"></i>
+        </button>
+
+        <button id="btn-fullscreen-toggle" class="icon-btn" type="button" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+          <i data-lucide="maximize" id="fullscreen-icon" aria-hidden="true"></i>
+        </button>
+
+        <button id="btn-open-about" class="icon-btn" type="button" title="About ORBIT" aria-label="About ORBIT and Scaling Notes">
+          <i data-lucide="info" aria-hidden="true"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- LEFT SIDEBAR: PLANET NAVIGATION & SEARCH (Desktop & Tablet) -->
+    <aside id="left-sidebar" class="left-panel glass-panel" aria-label="Celestial Body Explorer">
+      <div class="panel-header">
+        <h2 class="panel-title">Celestial Bodies</h2>
+        <span class="panel-subtitle">Select to focus</span>
+      </div>
+
+      <!-- Search Input -->
+      <div class="search-box">
+        <i data-lucide="search" class="search-icon" aria-hidden="true"></i>
+        <input
+          type="search"
+          id="planet-search-input"
+          class="search-input"
+          placeholder="Search planet (e.g. Saturn)..."
+          aria-label="Search planets"
+          autocomplete="off"
+        />
+        <button id="btn-clear-search" class="clear-search-btn hidden" type="button" aria-label="Clear search">
+          <i data-lucide="x" aria-hidden="true"></i>
+        </button>
+      </div>
+      <p id="search-feedback" class="search-feedback hidden" role="status"></p>
+
+      <!-- Quick Focus Shortcuts -->
+      <div class="quick-focus-row">
+        <button id="btn-focus-sun" class="chip-btn" type="button">Focus Sun</button>
+        <button id="btn-focus-earth" class="chip-btn" type="button">Focus Earth</button>
+      </div>
+
+      <!-- Planet List -->
+      <ul id="planet-nav-list" class="planet-list" role="listbox" aria-label="Sun and Planets">
+        <!-- Populated dynamically from planetData.js -->
+      </ul>
+    </aside>
+
+    <!-- SCIENTIFIC MODE OVERLAY HUD (Visible only in Scientific Mode) -->
+    <section id="scientific-hud" class="scientific-hud glass-panel hidden" aria-label="Scientific Reference Overlay">
+      <div class="sci-badge">SCIENTIFIC REFERENCE TELEMETRY</div>
+      <p class="sci-note">
+        <strong>Scale Notice:</strong> Orbital radii and planetary diameters use a logarithmic visual scale so all 8 worlds remain visible simultaneously. Data cards display exact NASA astronomical values.
+      </p>
+      <div class="sci-metrics">
+        <div class="sci-metric">
+          <span class="sci-label">1 AU Reference</span>
+          <span class="sci-val">149.6M km</span>
+        </div>
+        <div class="sci-metric">
+          <span class="sci-label">Ecliptic Tilt</span>
+          <span class="sci-val">0.00° – 7.00°</span>
+        </div>
+        <div class="sci-metric">
+          <span class="sci-label">Active Bodies</span>
+          <span class="sci-val">1 Star · 8 Planets · 1 Moon</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT SIDEBAR / MOBILE BOTTOM SHEET: PLANET DETAILS -->
+    <aside id="planet-detail-panel" class="detail-panel glass-panel detail-closed" aria-label="Selected Planet Scientific Details" aria-hidden="true">
+      <div class="sheet-drag-handle" aria-hidden="true"></div>
+      
+      <div class="detail-header">
+        <div>
+          <span id="detail-type" class="detail-badge">Terrestrial Planet</span>
+          <h2 id="detail-name" class="detail-title">Earth</h2>
+        </div>
+        <div class="detail-header-actions">
+          <button id="btn-back-solar" class="btn-secondary btn-sm" type="button">
+            <i data-lucide="arrow-left" aria-hidden="true"></i>
+            <span>Solar System</span>
+          </button>
+          <button id="btn-close-detail" class="icon-btn" type="button" aria-label="Close Planet Details">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="detail-body">
+        <p id="detail-description" class="detail-description">
+          Our home world is the third planet from the Sun and the only astronomical object known to harbor life.
+        </p>
+
+        <!-- Scientific Telemetry Grid -->
+        <div class="stats-grid">
+          <div class="stat-card">
+            <span class="stat-label">Diameter</span>
+            <span id="stat-diameter" class="stat-value">12,742 km</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Distance from Sun</span>
+            <span id="stat-distance" class="stat-value">149.6M km</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Orbital Period</span>
+            <span id="stat-orbit" class="stat-value">365.25 days</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Rotation Period</span>
+            <span id="stat-rotation" class="stat-value">23h 56m</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Avg. Temperature</span>
+            <span id="stat-temp" class="stat-value">15 °C</span>
+          </div>
+          <div class="stat-card">
+            <span class="stat-label">Known Moons</span>
+            <span id="stat-moons" class="stat-value">1</span>
+          </div>
+        </div>
+
+        <!-- Interesting Facts -->
+        <div class="facts-section">
+          <h3 class="facts-heading">Key Planetary Insights</h3>
+          <ul id="detail-facts-list" class="facts-list">
+            <!-- Populated dynamically -->
+          </ul>
+        </div>
+      </div>
+    </aside>
+
+    <!-- MOBILE HORIZONTAL PLANET BAR (Visible on Mobile/Tablet) -->
+    <nav id="mobile-planet-bar" class="mobile-planet-bar glass-panel" aria-label="Quick Planet Selector">
+      <!-- Populated dynamically -->
+    </nav>
+
+    <!-- BOTTOM SIMULATION CONTROLS DOCK -->
+    <footer class="bottom-dock glass-panel" role="contentinfo">
+      <!-- Simulation Speed Control -->
+      <div class="dock-group speed-group" role="group" aria-label="Simulation Speed">
+        <button id="btn-play-pause" class="icon-btn" type="button" title="Pause or Resume Orbits" aria-label="Pause or Resume Orbits" aria-pressed="false">
+          <i data-lucide="pause" id="play-pause-icon" aria-hidden="true"></i>
+        </button>
+        <div class="speed-pills">
+          <button class="speed-btn" data-speed="0.5" type="button">0.5x</button>
+          <button class="speed-btn active" data-speed="1" type="button">1x</button>
+          <button class="speed-btn" data-speed="2" type="button">2x</button>
+          <button class="speed-btn" data-speed="5" type="button">5x</button>
+          <button class="speed-btn" data-speed="10" type="button">10x</button>
+        </div>
+      </div>
+
+      <!-- Visual Overlays & Camera Controls -->
+      <div class="dock-group toggles-group">
+        <button id="btn-toggle-orbits" class="dock-toggle active" type="button" aria-pressed="true" title="Toggle Orbital Paths">
+          <i data-lucide="circle-dot" aria-hidden="true"></i>
+          <span>Orbits</span>
+        </button>
+
+        <button id="btn-toggle-labels" class="dock-toggle active" type="button" aria-pressed="true" title="Toggle Planet Labels">
+          <i data-lucide="tag" aria-hidden="true"></i>
+          <span>Labels</span>
+        </button>
+
+        <div class="zoom-controls" role="group" aria-label="Camera Zoom">
+          <button id="btn-zoom-in" class="icon-btn" type="button" title="Zoom In" aria-label="Zoom In">
+            <i data-lucide="plus" aria-hidden="true"></i>
+          </button>
+          <button id="btn-zoom-out" class="icon-btn" type="button" title="Zoom Out" aria-label="Zoom Out">
+            <i data-lucide="minus" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <button id="btn-reset-camera" class="dock-toggle" type="button" title="Reset Camera View" aria-label="Reset Camera View">
+          <i data-lucide="rotate-ccw" aria-hidden="true"></i>
+          <span>Reset</span>
+        </button>
+      </div>
+    </footer>
+
+    <!-- ===================================================================
+         MODAL 1: PLANET COMPARISON TOOL
+    ==================================================================== -->
+    <div id="compare-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="compare-modal-title">
+      <div class="modal-card glass-panel">
+        <div class="modal-header">
+          <h2 id="compare-modal-title">Planetary Comparison</h2>
+          <button id="btn-close-compare" class="icon-btn" type="button" aria-label="Close Comparison Modal">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </div>
+
+        <div class="compare-selectors">
+          <div class="select-wrap">
+            <label for="compare-select-a">First Planet</label>
+            <select id="compare-select-a" class="planet-select"></select>
+          </div>
+          <span class="vs-badge" aria-hidden="true">VS</span>
+          <div class="select-wrap">
+            <label for="compare-select-b">Second Planet</label>
+            <select id="compare-select-b" class="planet-select"></select>
+          </div>
+        </div>
+
+        <div id="compare-grid" class="compare-grid">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ===================================================================
+         MODAL 2: ABOUT ORBIT & SCIENTIFIC SCALING
+    ==================================================================== -->
+    <div id="about-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="about-modal-title">
+      <div class="modal-card glass-panel">
+        <div class="modal-header">
+          <h2 id="about-modal-title">About ORBIT</h2>
+          <button id="btn-close-about" class="icon-btn" type="button" aria-label="Close About Modal">
+            <i data-lucide="x" aria-hidden="true"></i>
+          </button>
+        </div>
+        <div class="about-body">
+          <p>
+            <strong>ORBIT</strong> is an interactive 3D Solar System explorer built with Three.js, GSAP, and WebGL. Designed for smooth performance across mobile devices and desktop browsers, it allows anyone to explore our cosmic neighborhood in real time.
+          </p>
+          <h3>Visual Scale vs. True Astronomical Scale</h3>
+          <p>
+            In real space, if the Sun were the size of a soccer ball, Earth would be a grain of sand 26 meters away, and Neptune would be nearly 800 meters away. To ensure all eight planets are visible and interactive on your screen, ORBIT uses a <strong>curated logarithmic visual scale</strong> for sizes and orbital distances while presenting <strong>exact, verified NASA metrics</strong> inside every planet's data panel.
+          </p>
+          <h3>Controls Guide</h3>
+          <ul class="about-list">
+            <li><strong>Rotate:</strong> Drag with one finger or left-click + drag.</li>
+            <li><strong>Zoom:</strong> Pinch with two fingers, scroll wheel, or use + / - buttons.</li>
+            <li><strong>Inspect:</strong> Tap or click any planet to fly to it and view scientific telemetry.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- =====================================================================
+       EXTERNAL LIBRARIES (STABLE CDN VERSIONS)
+  ====================================================================== -->
+  <!-- Three.js Core r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <!-- Three.js OrbitControls -->
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <!-- GSAP 3.12 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+
+  <!-- =====================================================================
+       MODULAR APPLICATION SCRIPTS (ES6 MODULES)
+  ====================================================================== -->
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
